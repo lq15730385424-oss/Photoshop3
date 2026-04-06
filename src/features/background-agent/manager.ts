@@ -246,6 +246,7 @@ export class BackgroundManager {
   private tmuxEnabled: boolean
   private onSubagentSessionCreated?: OnSubagentSessionCreated
   private onShutdown?: () => void | Promise<void>
+  private onParentNotificationWorkSettled?: (sessionID: string) => void | Promise<void>
 
   private queuesByKey: Map<string, QueueItem[]> = new Map()
   private processingKeys: Set<string> = new Set()
@@ -1067,6 +1068,12 @@ The fallback retry session is now created and can be inspected directly.
     return hasQueuedNotification || hasBufferedNotification
   }
 
+  setOnParentNotificationWorkSettled(
+    callback: ((sessionID: string) => void | Promise<void>) | undefined,
+  ): void {
+    this.onParentNotificationWorkSettled = callback
+  }
+
   findBySession(sessionID: string): BackgroundTask | undefined {
     for (const task of this.tasks.values()) {
       if (task.sessionId === sessionID) {
@@ -1531,16 +1538,16 @@ The fallback retry session is now created and can be inspected directly.
 
         task.progress.toolCalls += 1
         task.progress.lastTool = partInfo.tool
-         const circuitBreaker = this.cachedCircuitBreakerSettings ?? resolveCircuitBreakerSettings(this.config)
-         this.cachedCircuitBreakerSettings = circuitBreaker
-         if (partInfo.tool) {
-           const toolInput = partInfo.state?.input ?? partInfo.input
-           task.progress.toolCallWindow = recordToolCall(
-             task.progress.toolCallWindow,
-             partInfo.tool,
-             circuitBreaker,
-             toolInput
-           )
+        const circuitBreaker = this.cachedCircuitBreakerSettings ?? resolveCircuitBreakerSettings(this.config)
+        this.cachedCircuitBreakerSettings = circuitBreaker
+        if (partInfo.tool) {
+          const toolInput = partInfo.state?.input ?? partInfo.input
+          task.progress.toolCallWindow = recordToolCall(
+            task.progress.toolCallWindow,
+            partInfo.tool,
+            circuitBreaker,
+            toolInput
+          )
 
            if (circuitBreaker.enabled) {
              const loopDetection = detectRepetitiveToolUse(task.progress.toolCallWindow)
@@ -1989,6 +1996,7 @@ The task was re-queued on a fallback model after a retryable failure.
 
     const notificationContent = pendingNotifications.join("\n\n")
     this.pendingNotifications.delete(sessionID)
+    this.emitParentNotificationWorkSettled(sessionID)
     this.queuePendingParentWake(sessionID, notificationContent, {}, false, PENDING_PARENT_WAKE_DEBOUNCE_MS)
   }
 
@@ -2261,6 +2269,19 @@ The task was re-queued on a fallback model after a retryable failure.
 
   private unregisterProcessCleanup(): void {
     unregisterManagerForCleanup(this)
+  }
+
+  private emitParentNotificationWorkSettled(sessionID: string): void {
+    if (this.hasPendingParentNotificationWork(sessionID)) {
+      return
+    }
+
+    void Promise.resolve(this.onParentNotificationWorkSettled?.(sessionID)).catch((error) => {
+      log("[background-agent] Error in parent notification settlement callback:", {
+        sessionID,
+        error,
+      })
+    })
   }
 
   /**
@@ -2899,6 +2920,8 @@ The task was re-queued on a fallback model after a retryable failure.
       if (this.notificationQueueByParent.get(parentSessionID) === current) {
         this.notificationQueueByParent.delete(parentSessionID)
       }
+
+      this.emitParentNotificationWorkSettled(parentSessionID)
     }
 
     const current = previous
