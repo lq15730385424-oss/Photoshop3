@@ -377,6 +377,29 @@ export function createEventHandler(args: {
     return true;
   };
 
+  const shouldSuppressStopWake = (sessionID: string): boolean => {
+    const backgroundTasks = managers.backgroundManager
+      .getAllDescendantTasks(sessionID)
+      .filter((task) => task.status === "pending" || task.status === "running");
+
+    if (backgroundTasks.length > 0) {
+      log("[event] suppressing openclaw stop wake while background tasks remain active", {
+        sessionID,
+        activeBackgroundTaskCount: backgroundTasks.length,
+      });
+      return true;
+    }
+
+    if (managers.backgroundManager.hasPendingParentNotificationWork(sessionID)) {
+      log("[event] suppressing openclaw stop wake while background notifications remain unsettled", {
+        sessionID,
+      });
+      return true;
+    }
+
+    return false;
+  };
+
   const recoverInterruptedToolResultsOnIdleEvent = async (input: EventInput): Promise<boolean> => {
     if (input.event.type !== "session.idle") {
       return false;
@@ -614,7 +637,7 @@ export function createEventHandler(args: {
         return;
       }
       await dispatchToHooks(syntheticIdle as EventInput);
-      if (pluginConfig.openclaw) {
+      if (pluginConfig.openclaw && shouldAutoRetrySession(sessionID) && !shouldSuppressStopWake(sessionID)) {
         await dispatchOpenClawEvent({
           config: pluginConfig.openclaw,
           rawEvent: "session.idle",
@@ -733,7 +756,7 @@ export function createEventHandler(args: {
 
     if (event.type === "session.idle" && pluginConfig.openclaw) {
       const sessionID = resolveSessionEventID(props);
-      if (sessionID) {
+      if (sessionID && shouldAutoRetrySession(sessionID) && !shouldSuppressStopWake(sessionID)) {
         await dispatchOpenClawEvent({
           config: pluginConfig.openclaw,
           rawEvent: event.type,
