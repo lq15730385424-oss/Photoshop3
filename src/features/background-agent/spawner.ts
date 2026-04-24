@@ -31,12 +31,15 @@ export function buildFallbackBody(
   fallbackAgent: string,
   options: { includeTeamToolDenylist?: boolean } = {},
 ): Record<string, unknown> {
+  const originalModel = originalBody.model as { providerID?: string } | undefined
+  const allowCallOmoAgent = originalModel?.providerID !== "anthropic"
+
   return {
     ...originalBody,
     agent: fallbackAgent,
     tools: {
       task: false,
-      call_omo_agent: true,
+      call_omo_agent: allowCallOmoAgent,
       question: false,
       ...getAgentToolRestrictions(fallbackAgent, options),
     },
@@ -159,6 +162,8 @@ export async function startTask(
       }
     : undefined
   const launchVariant = input.model?.variant
+  const normalizedAgent = stripAgentListSortPrefix(input.agent)
+  const allowCallOmoAgent = launchModel?.providerID !== "anthropic"
 
   applySessionPromptParams(sessionID, input.model)
 
@@ -169,7 +174,7 @@ export async function startTask(
     system: input.skillContent,
     tools: {
       task: false,
-      call_omo_agent: true,
+      call_omo_agent: allowCallOmoAgent,
       question: false,
       ...getAgentToolRestrictions(normalizedAgent, {
         includeTeamToolDenylist: input.teamRunId === undefined,
@@ -304,6 +309,7 @@ export async function resumeTask(
       }
     : undefined
   const resumeVariant = task.model?.variant
+  const allowCallOmoAgent = resumeModel?.providerID !== "anthropic"
 
   applySessionPromptParams(sessionID, task.model)
 
@@ -313,7 +319,7 @@ export async function resumeTask(
     ...(resumeVariant ? { variant: resumeVariant } : {}),
     tools: {
       task: false,
-      call_omo_agent: true,
+      call_omo_agent: allowCallOmoAgent,
       question: false,
       ...getAgentToolRestrictions(task.agent, {
         includeTeamToolDenylist: task.teamRunId === undefined,
