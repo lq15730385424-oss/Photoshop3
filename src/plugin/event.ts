@@ -333,6 +333,7 @@ export function createEventHandler(args: {
   const recentSyntheticIdles = new Map<string, number>();
   const recentRealIdles = new Map<string, number>();
   const recentAnyIdles = new Map<string, number>();
+  const recentOpenClawStopWakes = new Map<string, number>();
   const deferredStopWakeSessions = new Set<string>();
   const DEDUP_WINDOW_MS = 500;
   const teamModeConfig = pluginConfig.team_mode?.enabled ? pluginConfig.team_mode : undefined;
@@ -387,8 +388,12 @@ export function createEventHandler(args: {
       return properties.sessionID;
     }
 
-    const info = properties?.info as { id?: unknown } | undefined;
-    return typeof info?.id === "string" ? info.id : undefined;
+    const info = properties?.info as { id?: unknown; sessionID?: unknown } | undefined;
+    if (typeof info?.id === "string") {
+      return info.id;
+    }
+
+    return typeof info?.sessionID === "string" ? info.sessionID : undefined;
   };
 
   const shouldSuppressStopWake = (sessionID: string): boolean => {
@@ -423,6 +428,12 @@ export function createEventHandler(args: {
       return false;
     }
 
+    const now = Date.now();
+    const lastStopWakeAt = recentOpenClawStopWakes.get(sessionID);
+    if (lastStopWakeAt !== undefined && now - lastStopWakeAt < DEDUP_WINDOW_MS) {
+      return false;
+    }
+
     if (shouldDeferStopWakeForNotifications(sessionID)) {
       deferredStopWakeSessions.add(sessionID);
     }
@@ -433,7 +444,7 @@ export function createEventHandler(args: {
 
     await dispatchOpenClawEvent({
       config: pluginConfig.openclaw,
-      rawEvent: "session.idle",
+      rawEvent: "stop",
       context: {
         sessionId: sessionID,
         projectPath: pluginContext.directory,
@@ -442,6 +453,7 @@ export function createEventHandler(args: {
     });
 
     deferredStopWakeSessions.delete(sessionID);
+    recentOpenClawStopWakes.set(sessionID, now);
     return true;
   };
 
