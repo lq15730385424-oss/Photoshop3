@@ -444,7 +444,7 @@ export function createEventHandler(args: {
 
     await dispatchOpenClawEvent({
       config: pluginConfig.openclaw,
-      rawEvent: "stop",
+      rawEvent: "session.idle",
       context: {
         sessionId: sessionID,
         projectPath: pluginContext.directory,
