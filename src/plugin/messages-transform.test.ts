@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test"
 
 import { createMessagesTransformHandler } from "./messages-transform"
 import { createToolPairValidatorHook } from "../hooks/tool-pair-validator/hook"
-import { OMO_INTERNAL_INITIATOR_MARKER } from "../shared/internal-initiator-marker"
+import { OMO_INTERNAL_INITIATOR_MARKER, OMO_INTERNAL_INITIATOR_METADATA_KEY } from "../shared/internal-initiator-marker"
 import type { CreatedHooks } from "../create-hooks"
 
 type TestPart = {
@@ -15,7 +15,7 @@ type TestPart = {
   content?: string
   text?: string
   synthetic?: boolean
-  metadata?: { compaction_continue?: boolean }
+  metadata?: Record<string, unknown>
 }
 
 type TestMessage = {
@@ -196,7 +196,7 @@ describe("createMessagesTransformHandler", () => {
           type: "text",
           text: `[session recovered - continuing previous task]\n${OMO_INTERNAL_INITIATOR_MARKER}`,
           synthetic: true,
-          metadata: { compaction_continue: true },
+          metadata: { [OMO_INTERNAL_INITIATOR_METADATA_KEY]: true, compaction_continue: true },
         }],
       },
       { info: { role: "assistant" }, parts: [{ type: "text", text: "partial assistant tail" }] },
