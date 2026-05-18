@@ -434,11 +434,8 @@ export function createEventHandler(args: {
       return false;
     }
 
-    if (shouldDeferStopWakeForNotifications(sessionID)) {
-      deferredStopWakeSessions.add(sessionID);
-    }
-
     if (shouldSuppressStopWake(sessionID)) {
+      deferredStopWakeSessions.add(sessionID);
       return false;
     }
 

@@ -310,6 +310,58 @@ describe("createEventHandler OpenClaw wiring", () => {
 		expectNoOpenClawWake("stop")
 	})
 
+	test("#given main session idle suppressed by active background tasks #when notification work settles after task completion #then openclaw stop hook is retried once", async () => {
+		//#given
+		setMainSession("ses_main")
+		const openclawConfig = {
+			enabled: true,
+			gateways: {},
+			hooks: {
+				stop: {
+					enabled: true,
+					gateway: "discord",
+					instruction: "notify",
+				},
+			},
+		}
+		let hasActiveBackgroundTask = true
+		let onParentNotificationWorkSettled: ((sessionID: string) => void | Promise<void>) | undefined
+		const eventHandler = createEventHandler({
+			ctx: createEventHandlerContext(),
+			pluginConfig: { openclaw: openclawConfig } as never,
+			firstMessageVariantGate: {
+				markSessionCreated: () => {},
+				clear: () => {},
+			},
+			managers: {
+				...createManagers(),
+				backgroundManager: {
+					getAllDescendantTasks: () => hasActiveBackgroundTask ? [{ id: "bg_1", status: "running" }] : [],
+					hasPendingParentNotificationWork: () => false,
+					setOnParentNotificationWorkSettled: (callback: (sessionID: string) => void | Promise<void>) => {
+						onParentNotificationWorkSettled = callback
+					},
+				},
+			} as never,
+			hooks: {} as never,
+		})
+
+		await eventHandler({
+			event: { type: "session.idle", properties: { sessionID: "ses_main" } },
+		} as never)
+		expectNoOpenClawWake("stop")
+
+		//#when
+		hasActiveBackgroundTask = false
+		await onParentNotificationWorkSettled?.("ses_main")
+
+		//#then
+		expectOpenClawWake("stop", openclawConfig, {
+			sessionId: "ses_main",
+			projectPath: "/repo",
+		})
+	})
+
 	test("#given main session idle with unsettled background notification work #when event handler runs #then openclaw stop hook is not triggered", async () => {
 		//#given
 		setMainSession("ses_main")
