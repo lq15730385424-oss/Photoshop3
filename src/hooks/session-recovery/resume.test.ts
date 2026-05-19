@@ -1,7 +1,7 @@
 declare const require: (name: string) => any
 const { describe, expect, test } = require("bun:test")
 
-import { OMO_INTERNAL_INITIATOR_MARKER } from "../../shared/internal-initiator-marker"
+import { createInternalAgentTextPart, OMO_INTERNAL_INITIATOR_MARKER } from "../../shared/internal-initiator-marker"
 import { extractResumeConfig, findLastUserMessage, resumeSession } from "./resume"
 import type { MessageData } from "./types"
 
@@ -30,7 +30,7 @@ describe("session-recovery resume", () => {
         agent: "Hephaestus",
         model: { providerID: "openai", modelID: "gpt-5.4" },
       },
-      parts: [{ type: "text", text: `internal wake\n${OMO_INTERNAL_INITIATOR_MARKER}` }],
+      parts: [createInternalAgentTextPart("internal wake")],
     }
 
     // when
