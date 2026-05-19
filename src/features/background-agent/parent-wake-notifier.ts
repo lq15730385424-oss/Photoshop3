@@ -103,6 +103,10 @@ export class ParentWakeNotifier {
     return this.dispatchedParentWakeTimers
   }
 
+  hasParentWakeWork(sessionID: string): boolean {
+    return this.pendingParentWakes.has(sessionID) || this.dispatchedParentWakes.has(sessionID)
+  }
+
   queuePendingParentWake(
     sessionID: string,
     notification: string,

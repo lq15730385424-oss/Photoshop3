@@ -332,6 +332,8 @@ export function createEventHandler(args: {
   const recentSyntheticIdles = new Map<string, number>();
   const recentRealIdles = new Map<string, number>();
   const recentAnyIdles = new Map<string, number>();
+  const recentOpenClawStopWakes = new Map<string, number>();
+  const deferredStopWakeSessions = new Set<string>();
   const DEDUP_WINDOW_MS = 500;
   const teamModeConfig = pluginConfig.team_mode?.enabled ? pluginConfig.team_mode : undefined;
   const teamLeadOrphanHandler = teamModeConfig
@@ -375,6 +377,93 @@ export function createEventHandler(args: {
     recentAnyIdles.set(sessionID, now);
     return true;
   };
+
+  const backgroundManager = managers.backgroundManager;
+
+  const getSessionIDFromEventProperties = (
+    properties: Record<string, unknown> | undefined,
+  ): string | undefined => {
+    if (typeof properties?.sessionID === "string") {
+      return properties.sessionID;
+    }
+
+    const info = properties?.info as { id?: unknown; sessionID?: unknown } | undefined;
+    if (typeof info?.id === "string") {
+      return info.id;
+    }
+
+    return typeof info?.sessionID === "string" ? info.sessionID : undefined;
+  };
+
+  const shouldSuppressStopWake = (sessionID: string): boolean => {
+    const backgroundTasks = managers.backgroundManager
+      .getAllDescendantTasks(sessionID)
+      .filter((task) => task.status === "pending" || task.status === "running");
+
+    if (backgroundTasks.length > 0) {
+      log("[event] suppressing openclaw stop wake while background tasks remain active", {
+        sessionID,
+        activeBackgroundTaskCount: backgroundTasks.length,
+      });
+      return true;
+    }
+
+    if (backgroundManager?.hasPendingParentNotificationWork(sessionID)) {
+      log("[event] suppressing openclaw stop wake while background notifications remain unsettled", {
+        sessionID,
+      });
+      return true;
+    }
+
+    return false;
+  };
+
+  const shouldDeferStopWakeForNotifications = (sessionID: string): boolean =>
+    backgroundManager?.hasPendingParentNotificationWork(sessionID) ?? false;
+
+  const dispatchOpenClawStopWake = async (sessionID: string): Promise<boolean> => {
+    if (!pluginConfig.openclaw || !shouldAutoRetrySession(sessionID)) {
+      deferredStopWakeSessions.delete(sessionID);
+      return false;
+    }
+
+    const now = Date.now();
+    const lastStopWakeAt = recentOpenClawStopWakes.get(sessionID);
+    if (lastStopWakeAt !== undefined && now - lastStopWakeAt < DEDUP_WINDOW_MS) {
+      return false;
+    }
+
+    if (shouldSuppressStopWake(sessionID)) {
+      deferredStopWakeSessions.add(sessionID);
+      return false;
+    }
+
+    await dispatchOpenClawEvent({
+      config: pluginConfig.openclaw,
+      rawEvent: "session.idle",
+      context: {
+        sessionId: sessionID,
+        projectPath: pluginContext.directory,
+        tmuxPaneId: managers.tmuxSessionManager.getTrackedPaneId?.(sessionID) ?? process.env.TMUX_PANE,
+      },
+    });
+
+    deferredStopWakeSessions.delete(sessionID);
+    recentOpenClawStopWakes.set(sessionID, now);
+    return true;
+  };
+
+  const backgroundManagerWithSettlementHook = backgroundManager as typeof backgroundManager & {
+    setOnParentNotificationWorkSettled?: (callback: (sessionID: string) => void | Promise<void>) => void;
+  };
+
+  backgroundManagerWithSettlementHook?.setOnParentNotificationWorkSettled?.(async (sessionID: string) => {
+    if (!deferredStopWakeSessions.has(sessionID)) {
+      return;
+    }
+
+    await dispatchOpenClawStopWake(sessionID);
+  });
 
   const recoverInterruptedToolResultsOnIdleEvent = async (input: EventInput): Promise<boolean> => {
     if (input.event.type !== "session.idle") {
@@ -613,21 +702,16 @@ export function createEventHandler(args: {
         return;
       }
       await dispatchToHooks(syntheticIdle as EventInput);
-      if (pluginConfig.openclaw) {
-        await dispatchOpenClawEvent({
-          config: pluginConfig.openclaw,
-          rawEvent: "session.idle",
-          context: {
-            sessionId: sessionID,
-            projectPath: pluginContext.directory,
-            tmuxPaneId: managers.tmuxSessionManager.getTrackedPaneId?.(sessionID) ?? process.env.TMUX_PANE,
-          },
-        });
-      }
+      await dispatchOpenClawStopWake(sessionID);
     }
 
     const { event } = input;
     const props = event.properties as Record<string, unknown> | undefined;
+    const eventSessionID = getSessionIDFromEventProperties(props);
+
+    if (eventSessionID && event.type !== "session.idle" && !syntheticIdle) {
+      deferredStopWakeSessions.delete(eventSessionID);
+    }
 
     if (tmuxIntegrationEnabled && TMUX_ACTIVITY_EVENT_TYPES.has(event.type)) {
       managers.tmuxSessionManager.onEvent?.(event as { type: string; properties?: Record<string, unknown> });
@@ -696,6 +780,7 @@ export function createEventHandler(args: {
         clearSessionModel(sessionID);
         clearSessionPromptParams(sessionID);
         syncSubagentSessions.delete(sessionID);
+        deferredStopWakeSessions.delete(sessionID);
         if (pluginConfig.openclaw) {
           await dispatchOpenClawEvent({
             config: pluginConfig.openclaw,
@@ -729,18 +814,10 @@ export function createEventHandler(args: {
       restoreBackgroundOutputConsumption(sessionID, messageID);
     }
 
-    if (event.type === "session.idle" && pluginConfig.openclaw) {
+    if (event.type === "session.idle") {
       const sessionID = resolveSessionEventID(props);
       if (sessionID) {
-        await dispatchOpenClawEvent({
-          config: pluginConfig.openclaw,
-          rawEvent: event.type,
-          context: {
-            sessionId: sessionID,
-            projectPath: pluginContext.directory,
-            tmuxPaneId: managers.tmuxSessionManager.getTrackedPaneId?.(sessionID) ?? process.env.TMUX_PANE,
-          },
-        });
+        await dispatchOpenClawStopWake(sessionID);
       }
     }
 
