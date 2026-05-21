@@ -1,4 +1,5 @@
 import { dirname, join } from "path"
+import { Signal } from "../shared/signals"
 import { normalizeReplyListenerConfig } from "./config"
 import { pollDiscordReplies } from "./reply-listener-discord"
 import { ReplyListenerRateLimiter } from "./reply-listener-injection"
@@ -45,7 +46,7 @@ async function terminateReplyListenerProcess(pid: number): Promise<void> {
   if (!(await isReplyListenerDaemonProcess(pid))) return
 
   try {
-    process.kill(pid, "SIGTERM")
+    process.kill(pid, Signal.SIGTERM.name)
   } catch {
   }
 }
@@ -116,8 +117,8 @@ export async function pollLoop(): Promise<void> {
     process.exit(0)
   }
 
-  process.on("SIGTERM", shutdown)
-  process.on("SIGINT", shutdown)
+  process.on(Signal.SIGTERM.name, shutdown)
+  process.on(Signal.SIGINT.name, shutdown)
 
   try {
     pruneStale()
@@ -323,7 +324,7 @@ export async function stopReplyListener(): Promise<{
   }
 
   try {
-    process.kill(pid, "SIGTERM")
+    process.kill(pid, Signal.SIGTERM.name)
     removeReplyListenerPid()
     const state = markReplyListenerStopped(readReplyListenerDaemonState())
     writeReplyListenerDaemonState(state)

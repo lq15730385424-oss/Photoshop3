@@ -7,6 +7,7 @@ import {
   wakeGateway,
   wakeCommandGateway,
 } from "../dispatcher"
+import { Signal } from "../../shared/signals"
 
 describe("OpenClaw Dispatcher", () => {
   test("interpolateInstruction replaces variables", () => {
@@ -150,7 +151,7 @@ describe("OpenClaw Dispatcher", () => {
     }
 
     try {
-      terminateCommandProcess(proc, "SIGKILL")
+      terminateCommandProcess(proc, Signal.SIGKILL)
 
       expect(killSpy).toHaveBeenCalledWith(-4321, "SIGKILL")
       expect(proc.kill).not.toHaveBeenCalled()
@@ -169,7 +170,7 @@ describe("OpenClaw Dispatcher", () => {
     }
 
     try {
-      terminateCommandProcess(proc, "SIGKILL")
+      terminateCommandProcess(proc, Signal.SIGKILL)
 
       expect(killSpy).toHaveBeenCalledWith(-9876, "SIGKILL")
       expect(proc.kill).toHaveBeenCalledWith("SIGKILL")
