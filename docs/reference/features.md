@@ -106,7 +106,7 @@ See the **[Team Mode Guide](../guide/team-mode.md)** for configuration, team spe
 
 - **Feature modules**: `src/features/` has 20 modules.
 - **Tool system**: `src/tools/` has 16 tool directories that produce **20 to 39 tools** depending on config gates.
-- **Hook system**: 5-tier composition is **54 base hooks**. With team mode it becomes **61** (extra tool guard + transforms + direct team session event handlers).
+- **Hook system**: 5-tier composition is **55 base hooks**. With team mode it becomes **62** (extra tool guard + transforms + direct team session event handlers).
 - **MCP system**: 3 tiers: built-in remote MCPs (`websearch`, `context7`, `grep_app`), `.mcp.json` loader, and skill-embedded MCP from `SKILL.md` frontmatter.
 - **Managers**: plugin startup creates 4 managers: TmuxSessionManager, BackgroundManager, SkillMcpManager, ConfigHandler.
 - **Config pipeline**: 6 phases in order: provider, plugin-components, agents, tools, MCPs, commands.
@@ -759,10 +759,10 @@ Current composition counts:
 - Session: 24
 - Tool Guard: 16
 - Transform: 5
-- Continuation: 7
+- Continuation: 8
 - Skill: 2
-- Total base: 54
-- With `team_mode.enabled`: +1 Tool Guard, +2 Transform, +4 direct team session event handlers in `src/plugin/event.ts` = 61
+- Total base: 55
+- With `team_mode.enabled`: +1 Tool Guard, +2 Transform, +4 direct team session event handlers in `src/plugin/event.ts` = 62
 
 ### Hook Events
 
@@ -853,6 +853,7 @@ Current composition counts:
 | **todo-continuation-enforcer** | Event | Enforces todo completion — yanks idle agents back to work. |
 | **compaction-todo-preserver**  | Event | Preserves todo state during session compaction.            |
 | **unstable-agent-babysitter**  | Event | Handles unstable agent behavior with recovery strategies.  |
+| **stall-injector**             | Message | Detects stalled subagents and injects `<system-reminder>` alerts with per-task escalation. |
 
 #### Integration
 
