@@ -1,6 +1,9 @@
 import type { PluginInput } from "@opencode-ai/plugin"
 import type { TmuxConfig } from "../../config/schema"
 import type { TrackedSession, CapacityConfig, WindowState } from "./types"
+import type { Multiplexer, PaneHandle } from "../../shared/terminal-multiplexer/types"
+import { log, normalizeSDKResponse } from "../../shared"
+import { shellEscapeForDoubleQuotedCommand } from "../../shared/shell-env"
 import * as sharedModule from "../../shared"
 import { resolveSessionEventID } from "../../shared/event-session-id"
 import {
@@ -87,12 +90,14 @@ function createIsolatedSessionManagerId(): string {
 
 export class TmuxSessionManager {
   private client: OpencodeClient
+  private adapter: Multiplexer | null
   private tmuxConfig: TmuxConfig
   private projectDirectory: string
   private serverUrl: string
   private ctxServerUrl: string | undefined
   private sourcePaneId: string | undefined
   private sessions = new Map<string, TrackedSession>()
+  private sessionHandles = new Map<string, PaneHandle>()
   private pendingSessions = new Set<string>()
   private failedReadinessSessions = new Map<string, FailedReadinessSession>()
   private closedByPolling = new Set<string>()
@@ -111,8 +116,9 @@ export class TmuxSessionManager {
   private staleSweepCompleted = false
   private staleSweepInProgress = false
   private isolatedSessionManagerId = createIsolatedSessionManagerId()
-  constructor(ctx: PluginInput, tmuxConfig: TmuxConfig, deps: Partial<TmuxUtilDeps> = {}) {
+  constructor(ctx: PluginInput, adapter: Multiplexer | null, tmuxConfig: TmuxConfig, deps: TmuxUtilDeps = defaultTmuxDeps) {
     this.client = ctx.client
+    this.adapter = adapter
     this.tmuxConfig = tmuxConfig
     this.projectDirectory = ctx.directory || process.cwd()
     this.deps = { ...defaultTmuxDeps, ...deps }
@@ -168,6 +174,7 @@ export class TmuxSessionManager {
     })
   }
   private isEnabled(): boolean {
+    if (this.adapter) return true
     return this.tmuxConfig.enabled && this.deps.isInsideTmux()
   }
 
@@ -274,6 +281,18 @@ export class TmuxSessionManager {
 
   private removeTrackedSession(sessionId: string): void {
     this.sessions.delete(sessionId)
+
+    const handle = this.sessionHandles.get(sessionId)
+    if (handle && this.adapter) {
+      this.adapter.closePane(handle).then(() => {
+        this.sessionHandles.delete(sessionId)
+      }).catch((err) => {
+        log("[tmux-session-manager] error closing adapter pane handle", {
+          sessionId,
+          error: String(err),
+        })
+      })
+    }
 
     if (this.sessions.size === 0) {
       this.pollingManager.stopPolling()
@@ -1154,6 +1173,23 @@ export class TmuxSessionManager {
 
     const title = info.title ?? "Subagent"
 
+    if (!this.sourcePaneId && !this.adapter) {
+      log("[tmux-session-manager] no source pane id")
+      return
+    }
+
+    await this.retryPendingCloses()
+
+    if (
+      this.sessions.has(sessionId) ||
+      this.pendingSessions.has(sessionId) ||
+      this.deferredSessions.has(sessionId) ||
+      this.sessionHandles.has(sessionId)
+    ) {
+      log("[tmux-session-manager] session already tracked or pending", { sessionId })
+      return
+    }
+
     if (!this.sourcePaneId) {
       this.deps.log("[tmux-session-manager] no source pane id")
       return
@@ -1162,6 +1198,21 @@ export class TmuxSessionManager {
     if (!this.beginPendingSession(sessionId)) {
       return
     }
+    if (this.adapter) {
+      this.pendingSessions.add(sessionId)
+      try {
+        await this.spawnWithAdapter(sessionId, title)
+      } finally {
+        this.pendingSessions.delete(sessionId)
+      }
+      return
+    }
+
+    if (!this.sourcePaneId) {
+      log("[tmux-session-manager] no source pane id")
+      return
+    }
+
 
     try {
       await this.sweepStaleIsolatedSessionsOnce()
@@ -1203,10 +1254,16 @@ export class TmuxSessionManager {
 
   async onSessionDeleted(event: { sessionID: string }): Promise<void> {
     if (!this.isEnabled()) return
+    if (!this.getEffectiveSourcePaneId() && !this.adapter) return
 
     this.closedByPolling.delete(event.sessionID)
     this.clearFailedReadinessSession(event.sessionID)
     this.removeDeferredSession(event.sessionID)
+
+    if (this.adapter && this.sessionHandles.has(event.sessionID)) {
+      this.removeTrackedSession(event.sessionID)
+      return
+    }
 
     if (!this.getEffectiveSourcePaneId()) return
 
@@ -1318,6 +1375,25 @@ export class TmuxSessionManager {
     })
   }
 
+  private async spawnWithAdapter(sessionId: string, title: string): Promise<void> {
+    if (!this.adapter) return
+    try {
+      const shell = process.env.SHELL ?? "bash"
+      const escapedUrl = shellEscapeForDoubleQuotedCommand(this.serverUrl)
+      const escapedSessionId = shellEscapeForDoubleQuotedCommand(sessionId)
+      const cmd = `${shell} -c "opencode attach ${escapedUrl} --session ${escapedSessionId}"`
+      const handle = await this.adapter.spawnPane(cmd, {
+        label: sessionId,
+        displayName: title ? `Agent: ${title}` : undefined,
+      })
+      this.sessionHandles.set(sessionId, handle)
+      log("[tmux-session-manager] adapter spawned pane", { sessionId, title })
+    } catch (error) {
+      log("[tmux-session-manager] adapter spawn failed", { sessionId, error: String(error) })
+      throw error
+    }
+  }
+
   createEventHandler(): (input: { event: { type: string; properties?: unknown } }) => Promise<void> {
     return async (input) => {
       await this.onSessionCreated(input.event as SessionCreatedEvent)
@@ -1354,6 +1430,20 @@ export class TmuxSessionManager {
     this.isolatedContainerPaneId = undefined
     this.isolatedWindowPaneId = undefined
 
+    if (this.adapter && this.sessionHandles.size > 0) {
+      for (const [sessionId, handle] of this.sessionHandles) {
+        try {
+          await this.adapter.closePane(handle)
+        } catch (error) {
+          log("[tmux-session-manager] cleanup error closing adapter handle", {
+            sessionId,
+            error: String(error),
+          })
+        }
+      }
+      this.sessionHandles.clear()
+    }
+
     if (this.tmuxConfig.isolation === "session") {
       const isolatedSessionName = getIsolatedSessionName(process.pid, this.isolatedSessionManagerId)
       try {
@@ -1373,7 +1463,7 @@ export class TmuxSessionManager {
     this.staleSweepCompleted = false
     this.staleSweepInProgress = false
 
-    this.deps.log("[tmux-session-manager] cleanup complete")
+    log("[tmux-session-manager] cleanup complete")
   }
 
   private async sweepStaleIsolatedSessionsOnce(): Promise<void> {

@@ -14,6 +14,7 @@ import { registerManagerForCleanup } from "./features/background-agent/process-c
 import { createConfigHandler } from "./plugin-handlers"
 import { log } from "./shared"
 import { markServerRunningInProcess } from "./shared/tmux/tmux-utils/server-health"
+import { detectMultiplexer, createMultiplexer } from "./shared/terminal-multiplexer/detection"
 import type { ModelFallbackControllerAccessor } from "./hooks/model-fallback"
 
 type CreateManagersDeps = {
@@ -46,14 +47,14 @@ export type Managers = {
   modelFallbackControllerAccessor: ModelFallbackControllerAccessor
 }
 
-export function createManagers(args: {
+export async function createManagers(args: {
   ctx: PluginContext
   pluginConfig: OhMyOpenCodeConfig
   tmuxConfig: TmuxConfig
   modelCacheState: ModelCacheState
   backgroundNotificationHookEnabled: boolean
   deps?: Partial<CreateManagersDeps>
-}): Managers {
+}): Promise<Managers> {
   const { ctx, pluginConfig, tmuxConfig, modelCacheState, backgroundNotificationHookEnabled } = args
   const deps = { ...defaultCreateManagersDeps, ...args.deps }
 
@@ -68,7 +69,21 @@ export function createManagers(args: {
   if (tmuxConfig.enabled && ctx.serverUrl) {
     deps.markServerRunningInProcessFn()
   }
-  const tmuxSessionManager = new deps.TmuxSessionManagerClass(ctx, tmuxConfig)
+
+  const terminalConfig = pluginConfig.terminal
+  const provider = terminalConfig?.provider ?? "auto"
+  let adapter = null
+
+  if (provider === "zellij" || (provider === "auto" && await detectMultiplexer() === "zellij")) {
+    adapter = createMultiplexer("zellij")
+    const zellijSessionName = process.env.ZELLIJ_SESSION_NAME ?? (process.env.ZELLIJ ? "default" : undefined)
+    if (zellijSessionName && adapter.setSessionID) {
+      await adapter.setSessionID(zellijSessionName)
+    }
+    log("[create-managers] zellij adapter created", { zellijSessionName })
+  }
+
+  const tmuxSessionManager = new deps.TmuxSessionManagerClass(ctx, adapter, tmuxConfig)
   const modelFallbackControllerAccessor = createModelFallbackControllerAccessor()
   let backgroundManager: BackgroundManager | undefined
 

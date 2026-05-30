@@ -325,7 +325,7 @@ describe('TmuxSessionManager', () => {
       agent_pane_min_width: 40, })
 
       // when
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // then
       expect(manager).toBeDefined()
@@ -349,7 +349,7 @@ describe('TmuxSessionManager', () => {
       agent_pane_min_width: 40, })
 
       // when
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // then
       expect(manager).toBeDefined()
@@ -367,7 +367,7 @@ describe('TmuxSessionManager', () => {
       agent_pane_min_width: 40, })
 
       // when
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // then
       expect(manager).toBeDefined()
@@ -392,7 +392,7 @@ describe('TmuxSessionManager', () => {
         agent_pane_min_width: 40, })
 
         // when
-        manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
       } finally {
         if (previousOpenCodePort === undefined) {
           delete process.env.OPENCODE_PORT
@@ -424,7 +424,7 @@ describe('TmuxSessionManager', () => {
         agent_pane_min_width: 40, })
 
         // when
-        manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
       } finally {
         if (previousOpenCodePort === undefined) {
           delete process.env.OPENCODE_PORT
@@ -456,7 +456,7 @@ describe('TmuxSessionManager', () => {
         agent_pane_min_width: 40, })
 
         // when
-        manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
       } finally {
         if (previousOpenCodePort === undefined) {
           delete process.env.OPENCODE_PORT
@@ -543,7 +543,7 @@ describe('TmuxSessionManager', () => {
         serverUrl: new URL('http://127.0.0.1:12345/'),
       }
       const config = createTmuxConfig({ enabled: true })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // when
       const serverUrl = manager.getServerUrl()
@@ -562,8 +562,14 @@ describe('TmuxSessionManager', () => {
         ...createMockContext(),
         serverUrl: new URL('http://127.0.0.1:0/'),
       }
-      const config = createTmuxConfig({ enabled: true })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config = createTmuxConfig({ enabled: true,
+      layout: 'main-vertical',
+      main_pane_size: 60,
+      main_pane_min_width: 80,
+      agent_pane_min_width: 40, })
+
+      // when
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // when
       const serverUrl = manager.getServerUrl()
@@ -585,12 +591,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 80,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 80,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
       const event = createSessionCreatedEvent(
         'ses_child',
         'ses_parent',
@@ -644,12 +652,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 80,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 80,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // when - first agent
       await manager.onSessionCreated(
@@ -698,7 +708,7 @@ describe('TmuxSessionManager', () => {
       main_pane_size: 60,
       main_pane_min_width: 80,
       agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_first', 'ses_parent', 'First Task')
@@ -759,7 +769,7 @@ describe('TmuxSessionManager', () => {
       main_pane_size: 60,
       main_pane_min_width: 80,
       agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_first', 'ses_parent', 'First Task')
@@ -798,12 +808,14 @@ describe('TmuxSessionManager', () => {
       mockIsInsideTmux.mockReturnValue(true)
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 80,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 80,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
       const event = createSessionCreatedEvent('ses_root', undefined, 'Root Session')
 
       // when
@@ -818,12 +830,14 @@ describe('TmuxSessionManager', () => {
       mockIsInsideTmux.mockReturnValue(true)
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: false,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 80,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: false,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 80,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
       const event = createSessionCreatedEvent(
         'ses_child',
         'ses_parent',
@@ -842,12 +856,14 @@ describe('TmuxSessionManager', () => {
       mockIsInsideTmux.mockReturnValue(true)
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 80,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 80,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
       const event = {
         type: 'session.deleted',
         properties: {
@@ -885,12 +901,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 120,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 120,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // when
       await manager.onSessionCreated(
@@ -925,12 +943,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 120,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 120,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // when
       await manager.onSessionCreated(
@@ -981,12 +1001,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 120,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 120,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(createSessionCreatedEvent('ses_1', 'ses_parent', 'Task 1'))
       await manager.onSessionCreated(createSessionCreatedEvent('ses_2', 'ses_parent', 'Task 2'))
@@ -1041,12 +1063,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 120,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 120,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_once', 'ses_parent', 'Task Once')
@@ -1084,7 +1108,7 @@ describe('TmuxSessionManager', () => {
       )
 
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({ enabled: true }), mockTmuxDeps)
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({ enabled: true }), mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_pending_race', 'ses_parent', 'Pending Race Task')
@@ -1124,7 +1148,7 @@ describe('TmuxSessionManager', () => {
       )
 
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({ enabled: true }), mockTmuxDeps)
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({ enabled: true }), mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_bounce', 'ses_parent', 'Bounce Task')
@@ -1165,12 +1189,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 120,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 120,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_pending', 'ses_parent', 'Pending Task')
@@ -1202,7 +1228,7 @@ describe('TmuxSessionManager', () => {
         main_pane_size: 60,
         main_pane_min_width: 80,
         agent_pane_min_width: 40, })
-        const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
         // when
         await manager.onSessionCreated(
@@ -1232,7 +1258,7 @@ describe('TmuxSessionManager', () => {
         main_pane_size: 60,
         main_pane_min_width: 80,
         agent_pane_min_width: 40, })
-        const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
         await manager.onSessionCreated(
           createSessionCreatedEvent('ses_isolated_retry', 'ses_parent', 'Isolated Retry Task')
@@ -1257,12 +1283,14 @@ describe('TmuxSessionManager', () => {
 
         const { TmuxSessionManager } = await import('./manager')
         const ctx = createMockContext()
-        const config = createTmuxConfig({ enabled: true,
-        layout: 'main-vertical',
-        main_pane_size: 60,
-        main_pane_min_width: 80,
-        agent_pane_min_width: 40, })
-        const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        const config: TmuxConfig = {
+          enabled: true,
+          layout: 'main-vertical',
+          main_pane_size: 60,
+          main_pane_min_width: 80,
+          agent_pane_min_width: 40,
+        }
+        const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
         // when
         await manager.onSessionCreated(
@@ -1310,7 +1338,7 @@ describe('TmuxSessionManager', () => {
         main_pane_size: 60,
         main_pane_min_width: 80,
         agent_pane_min_width: 40, })
-        const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
         await manager.onSessionCreated(
           createSessionCreatedEvent('ses_first', 'ses_parent', 'First Task')
@@ -1347,12 +1375,14 @@ describe('TmuxSessionManager', () => {
 
         const { TmuxSessionManager } = await import('./manager')
         const ctx = createMockContext()
-        const config = createTmuxConfig({ enabled: true,
-        layout: 'main-vertical',
-        main_pane_size: 60,
-        main_pane_min_width: 80,
-        agent_pane_min_width: 40, })
-        const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        const config: TmuxConfig = {
+          enabled: true,
+          layout: 'main-vertical',
+          main_pane_size: 60,
+          main_pane_min_width: 80,
+          agent_pane_min_width: 40,
+        }
+        const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
         // when
         await manager.onSessionCreated(
@@ -1393,12 +1423,14 @@ describe('TmuxSessionManager', () => {
 
         const { TmuxSessionManager } = await import('./manager')
         const ctx = createMockContext()
-        const config = createTmuxConfig({ enabled: true,
-        layout: 'main-vertical',
-        main_pane_size: 60,
-        main_pane_min_width: 80,
-        agent_pane_min_width: 40, })
-        const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+        const config: TmuxConfig = {
+          enabled: true,
+          layout: 'main-vertical',
+          main_pane_size: 60,
+          main_pane_min_width: 80,
+          agent_pane_min_width: 40,
+        }
+        const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
         // when
         await manager.onSessionCreated(
@@ -1428,7 +1460,7 @@ describe('TmuxSessionManager', () => {
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
       const config = createTmuxConfig({ enabled: true })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
       const event = createSessionCreatedEvent('ses_wait', 'ses_parent', 'Wait For Ready')
 
       // when
@@ -1460,7 +1492,7 @@ describe('TmuxSessionManager', () => {
       const logSpy = spyOn(sharedModule, 'log').mockImplementation(() => {})
 
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({ enabled: true }), mockTmuxDeps)
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({ enabled: true }), mockTmuxDeps)
 
       // when
       await manager.onSessionCreated(
@@ -1495,7 +1527,7 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const manager = new TmuxSessionManager(
-        createMockContext({ sessionStatusResult }),
+        createMockContext({ sessionStatusResult }), null,
         createTmuxConfig({ enabled: true }),
         mockTmuxDeps,
       )
@@ -1537,7 +1569,7 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const manager = new TmuxSessionManager(
-        createMockContext({ sessionStatusResult }),
+        createMockContext({ sessionStatusResult }), null,
         createTmuxConfig({ enabled: true }),
         mockTmuxDeps,
       )
@@ -1578,7 +1610,7 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const manager = new TmuxSessionManager(
-        createMockContext({ sessionStatusResult }),
+        createMockContext({ sessionStatusResult }), null,
         createTmuxConfig({ enabled: true }),
         mockTmuxDeps,
       )
@@ -1613,7 +1645,7 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const manager = new TmuxSessionManager(
-        createMockContext({ sessionStatusResult: { data: { ses_expired: { type: 'idle' } } } }),
+        createMockContext({ sessionStatusResult: { data: { ses_expired: { type: 'idle' } } } }), null,
         createTmuxConfig({ enabled: true }),
         mockTmuxDeps,
       )
@@ -1641,7 +1673,7 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const manager = new TmuxSessionManager(
-        createMockContext({ sessionStatusResult: { data: { ses_bounce: { type: 'idle' } } } }),
+        createMockContext({ sessionStatusResult: { data: { ses_bounce: { type: 'idle' } } } }), null,
         createTmuxConfig({ enabled: true }),
         mockTmuxDeps,
       )
@@ -1675,7 +1707,7 @@ describe('TmuxSessionManager', () => {
       })
 
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({ enabled: true }), mockTmuxDeps)
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({ enabled: true }), mockTmuxDeps)
       const event = createSessionCreatedEvent('ses_dup_pending', 'ses_parent', 'Duplicate Pending')
 
       // when
@@ -1715,7 +1747,8 @@ describe('TmuxSessionManager', () => {
       main_pane_size: 60,
       main_pane_min_width: 80,
       agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
+
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_timeout', 'ses_parent', 'Timeout Task')
@@ -1756,12 +1789,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 80,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 80,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent(
@@ -1831,7 +1866,7 @@ describe('TmuxSessionManager', () => {
       main_pane_size: 60,
       main_pane_min_width: 80,
       agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_first', 'ses_parent', 'First Task')
@@ -1897,7 +1932,7 @@ describe('TmuxSessionManager', () => {
       main_pane_size: 60,
       main_pane_min_width: 80,
       agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_first', 'ses_parent', 'First Task')
@@ -1981,7 +2016,7 @@ describe('TmuxSessionManager', () => {
       main_pane_size: 60,
       main_pane_min_width: 80,
       agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_first', 'ses_parent', 'First Task')
@@ -2082,7 +2117,7 @@ describe('TmuxSessionManager', () => {
       main_pane_size: 60,
       main_pane_min_width: 80,
       agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_first', 'ses_parent', 'First Task')
@@ -2125,12 +2160,14 @@ describe('TmuxSessionManager', () => {
       mockIsInsideTmux.mockReturnValue(true)
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 80,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 80,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       // when
       await manager.onSessionDeleted({ sessionID: 'ses_unknown' })
@@ -2199,7 +2236,7 @@ describe('TmuxSessionManager', () => {
       })
 
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
@@ -2299,7 +2336,7 @@ describe('TmuxSessionManager', () => {
       })
 
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
@@ -2377,7 +2414,7 @@ describe('TmuxSessionManager', () => {
       })
 
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
@@ -2434,12 +2471,14 @@ describe('TmuxSessionManager', () => {
 
       const { TmuxSessionManager } = await import('./manager')
       const ctx = createMockContext()
-      const config = createTmuxConfig({ enabled: true,
-      layout: 'main-vertical',
-      main_pane_size: 60,
-      main_pane_min_width: 80,
-      agent_pane_min_width: 40, })
-      const manager = new TmuxSessionManager(ctx, config, mockTmuxDeps)
+      const config: TmuxConfig = {
+        enabled: true,
+        layout: 'main-vertical',
+        main_pane_size: 60,
+        main_pane_min_width: 80,
+        agent_pane_min_width: 40,
+      }
+      const manager = new TmuxSessionManager(ctx, null, config, mockTmuxDeps)
 
       await manager.onSessionCreated(
         createSessionCreatedEvent('ses_1', 'ses_parent', 'Task 1')
@@ -2461,7 +2500,7 @@ describe('TmuxSessionManager', () => {
       // given
       mockKillTmuxSessionIfExists.mockClear()
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
@@ -2478,11 +2517,11 @@ describe('TmuxSessionManager', () => {
       // given
       mockKillTmuxSessionIfExists.mockClear()
       const { TmuxSessionManager } = await import('./manager')
-      const managerA = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const managerA = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
-      const managerB = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const managerB = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
@@ -2503,7 +2542,7 @@ describe('TmuxSessionManager', () => {
       // given
       mockKillTmuxSessionIfExists.mockClear()
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'inline',
       }), mockTmuxDeps)
@@ -2519,7 +2558,7 @@ describe('TmuxSessionManager', () => {
       // given
       mockKillTmuxSessionIfExists.mockClear()
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'window',
       }), mockTmuxDeps)
@@ -2539,7 +2578,7 @@ describe('TmuxSessionManager', () => {
       })
       mockIsInsideTmux.mockReturnValue(true)
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
@@ -2558,7 +2597,7 @@ describe('TmuxSessionManager', () => {
       mockSweepStaleOmoAgentSessions.mockImplementation(async () => 0)
       mockIsInsideTmux.mockReturnValue(true)
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
@@ -2579,7 +2618,7 @@ describe('TmuxSessionManager', () => {
         throw new Error('simulated teardown failure')
       })
       const { TmuxSessionManager } = await import('./manager')
-      const manager = new TmuxSessionManager(createMockContext(), createTmuxConfig({
+      const manager = new TmuxSessionManager(createMockContext(), null, createTmuxConfig({
         enabled: true,
         isolation: 'session',
       }), mockTmuxDeps)
