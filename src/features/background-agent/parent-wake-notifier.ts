@@ -575,7 +575,7 @@ export class ParentWakeNotifier {
     if (
       wake.shouldReply
       && toolWaitState.waiting
-      && deferAge >= this.options.toolCallDeferMaxMs
+      && now - wake.toolCallDeferralStartedAt >= this.options.toolCallDeferMaxMs
       && latestToolWaitAgeMs >= this.options.toolCallDeferMaxMs
     ) {
       log("[background-agent] Sending parent wake after stale tool-call deferral window:", {

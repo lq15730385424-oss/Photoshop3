@@ -1,5 +1,3 @@
-/// <reference types="bun-types" />
-
 import { describe, expect, test } from "bun:test"
 import { releaseAllPromptAsyncReservationsForTesting } from "../../hooks/shared/prompt-async-gate"
 import { unsafeTestValue } from "../../../test-support/unsafe-test-value"
@@ -23,7 +21,7 @@ describe("ParentWakeNotifier — assistant turn blocking", () => {
     // given
     const promptAsyncCalls: PromptAsyncCall[] = []
     let messageReads = 0
-    const client = unsafeTestValue<ParentWakeClient>({
+    const client: ParentWakeClient = {
       session: {
         messages: async () => {
           messageReads += 1
@@ -49,7 +47,7 @@ describe("ParentWakeNotifier — assistant turn blocking", () => {
           return { data: {} }
         },
       },
-    })
+    }
     const notifier = new ParentWakeNotifier(
       {
         client,
