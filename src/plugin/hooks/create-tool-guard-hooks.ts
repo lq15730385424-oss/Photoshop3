@@ -157,6 +157,7 @@ export function createToolGuardHooks(args: {
     ? safeHook("notepad-write-guard", () => createNotepadWriteGuardHook())
     : null
 
+
   return {
     commentChecker,
     toolOutputTruncator,
