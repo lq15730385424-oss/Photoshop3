@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { getHomeDirectory } from "./home-directory";
 import { findBashPath, findZshPath } from "./shell-path";
+import { Signal, killProcessGroup, gracefulTerminate } from "../signals";
 
 export interface CommandResult {
   exitCode: number;
@@ -9,7 +10,6 @@ export interface CommandResult {
 }
 
 const DEFAULT_HOOK_TIMEOUT_MS = 30_000;
-const SIGKILL_GRACE_MS = 5_000;
 
 export interface ExecuteHookOptions {
   forceZsh?: boolean;
@@ -52,7 +52,6 @@ export async function executeHookCommand(
 
   return new Promise(resolve => {
     let settled = false;
-    let killTimer: ReturnType<typeof setTimeout> | null = null;
 
     const isWin32 = process.platform === "win32";
 
@@ -102,7 +101,6 @@ export async function executeHookCommand(
     const settle = (result: CommandResult) => {
       if (settled) return;
       settled = true;
-      if (killTimer) clearTimeout(killTimer);
       if (timeoutTimer) clearTimeout(timeoutTimer);
       resolve(result);
     };
@@ -119,29 +117,10 @@ export async function executeHookCommand(
       settle({ exitCode: 1, stderr: err.message });
     });
 
-    const killProcessGroup = (signal: NodeJS.Signals) => {
-      try {
-        if (!isWin32 && proc.pid) {
-          try {
-            process.kill(-proc.pid, signal);
-          } catch {
-            proc.kill(signal);
-          }
-        } else {
-          proc.kill(signal);
-        }
-      } catch {}
-    };
-
     const timeoutTimer = setTimeout(() => {
       if (settled) return;
-      // Kill entire process group to avoid orphaned children
-      killProcessGroup("SIGTERM");
-      killTimer = setTimeout(() => {
-        if (settled) return;
-        killProcessGroup("SIGKILL");
-      }, SIGKILL_GRACE_MS);
-      // Append timeout notice to stderr
+      killProcessGroup(proc, Signal.SIGTERM);
+      gracefulTerminate(proc, { gracePeriodMs: 5000 });
       stderr += `\nHook command timed out after ${timeoutMs}ms`;
     }, timeoutMs);
 
