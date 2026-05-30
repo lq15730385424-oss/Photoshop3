@@ -50,7 +50,7 @@ function isUnexpectedEofError(error: unknown): boolean {
 }
 
 export function buildSyncPromptTools(agentToUse: string, model?: { providerID?: string }): Record<string, boolean> {
-  const allowCallOmoAgent = model ? model.providerID !== "anthropic" : false
+  const allowCallOmoAgent = model?.providerID !== "anthropic"
 
   return {
     task: isPlanFamily(agentToUse),

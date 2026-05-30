@@ -1314,7 +1314,7 @@ The fallback retry session is now created and can be inspected directly.
           tools: (() => {
             const tools = {
               task: false,
-              call_omo_agent: resumeModel ? resumeModel.providerID !== "anthropic" : false,
+              call_omo_agent: resumeModel?.providerID !== "anthropic",
               question: false,
               ...getAgentToolRestrictions(existingTask.agent, {
                 includeTeamToolDenylist: existingTask.teamRunId === undefined,
@@ -1326,8 +1326,6 @@ The fallback retry session is now created and can be inspected directly.
           parts: [createInternalAgentTextPart(input.prompt)],
         },
         query: { directory: this.directory },
-      },
-    }).then((promptResult) => {
       },
     }).then((promptResult) => {
       if (promptResult.status === "failed") {
