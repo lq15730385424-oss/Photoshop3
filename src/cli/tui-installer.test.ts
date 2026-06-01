@@ -1,3 +1,6 @@
+/// <reference path="../../bun-test.d.ts" />
+/// <reference types="bun-types" />
+
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test"
 import * as p from "@clack/prompts"
 import * as configManager from "./config-manager"
@@ -273,4 +276,5 @@ describe("runTuiInstaller", () => {
     }
     starSpy.mockRestore()
   })
+
 })

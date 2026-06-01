@@ -11,9 +11,12 @@ import { linkCachedPluginAgents } from "./link-cached-plugin-agents"
 import { readMarketplace, readPluginManifest, resolvePluginSource, validatePathSegment } from "./codex-marketplace"
 import { writeInstalledMarketplaceSnapshot, type MarketplaceSnapshotPluginSource } from "./codex-marketplace-snapshot"
 import { defaultRunCommand } from "./codex-process"
+import { removeOhMyCodexBeforeInstall } from "./oh-my-codex-cleanup"
 import type { CodexInstallOptions, CodexInstallResult, CodexMarketplaceSource, InstalledPlugin, MarketplaceManifest } from "./types"
 
 const SISYPHUS_LEGACY_CACHE_MARKETPLACES = ["lazycodex", "code-yeongyu-codex-plugins"] as const
+
+export { removeOhMyCodexBeforeInstall } from "./oh-my-codex-cleanup"
 
 export async function runCodexInstaller(options: CodexInstallOptions = {}): Promise<CodexInstallResult> {
   const env = options.env ?? process.env
@@ -24,6 +27,15 @@ export async function runCodexInstaller(options: CodexInstallOptions = {}): Prom
   const runCommand = options.runCommand ?? defaultRunCommand
   const log = options.log ?? (() => undefined)
   const buildSource = await shouldBuildSourcePackages(repoRoot)
+
+  await removeOhMyCodexBeforeInstall({
+    codexHome,
+    confirmCleanup: options.confirmOhMyCodexCleanup,
+    env,
+    platform,
+    repoRoot,
+    runCommand,
+  })
 
   const gitBashResolution = await prepareGitBashForInstall({
     platform,
