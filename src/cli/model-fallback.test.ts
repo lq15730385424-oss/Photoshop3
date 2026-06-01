@@ -15,7 +15,7 @@ function createConfig(overrides: Partial<InstallConfig> = {}): InstallConfig {
     isMax20: false,
     hasOpenAI: false,
     hasGemini: false,
-    hasCopilot: false,
+    copilotTier: "no",
     hasOpencodeZen: false,
     hasZaiCodingPlan: false,
     hasKimiForCoding: false,
@@ -168,7 +168,7 @@ describe("generateModelConfig", () => {
 
     test("uses GitHub Copilot models when only Copilot is available", () => {
       // #given only GitHub Copilot is available
-      const config = createConfig({ hasCopilot: true })
+      const config = createConfig({ copilotTier: "pro-plus" })
 
       // #when generateModelConfig is called
       const result = generateModelConfig(config)
@@ -179,7 +179,7 @@ describe("generateModelConfig", () => {
 
     test("uses GitHub Copilot models with isMax20 flag", () => {
       // #given GitHub Copilot is available with Max 20 plan
-      const config = createConfig({ hasCopilot: true, isMax20: true })
+      const config = createConfig({ copilotTier: "pro-plus", isMax20: true })
 
       // #when generateModelConfig is called
       const result = generateModelConfig(config)
@@ -245,7 +245,7 @@ describe("generateModelConfig", () => {
       // #given OpenAI and Copilot are available
       const config = createConfig({
         hasOpenAI: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
       })
 
       // #when generateModelConfig is called
@@ -287,7 +287,7 @@ describe("generateModelConfig", () => {
       // #given all fallback providers are available
       const config = createConfig({
         hasOpencodeZen: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
         hasZaiCodingPlan: true,
       })
 
@@ -322,7 +322,7 @@ describe("generateModelConfig", () => {
         hasOpenAI: true,
         hasGemini: true,
         hasOpencodeZen: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
         hasZaiCodingPlan: true,
       })
 
@@ -340,7 +340,7 @@ describe("generateModelConfig", () => {
         hasOpenAI: true,
         hasGemini: true,
         hasOpencodeZen: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
         hasZaiCodingPlan: true,
         isMax20: true,
       })
@@ -401,7 +401,7 @@ describe("generateModelConfig", () => {
 
     test("explore uses gpt-5-mini when only Copilot available", () => {
       // #given only Copilot is available
-      const config = createConfig({ hasCopilot: true })
+      const config = createConfig({ copilotTier: "pro-plus" })
 
       // #when generateModelConfig is called
       const result = generateModelConfig(config)
@@ -506,7 +506,7 @@ describe("generateModelConfig", () => {
 
     test("Hephaestus falls back to Copilot GPT-5.5 when only Copilot is available", () => {
       // #given
-      const config = createConfig({ hasCopilot: true })
+      const config = createConfig({ copilotTier: "pro-plus" })
 
       // #when
       const result = generateModelConfig(config)
