@@ -54,6 +54,10 @@ import type { Managers } from "../create-managers";
 import { pruneRecentSyntheticIdles } from "./recent-synthetic-idles";
 import { normalizeSessionStatusToIdle } from "./session-status-normalizer";
 import { resolveMessageEventSessionID, resolveSessionEventID } from "../shared/event-session-id";
+import {
+  clearTurnState,
+  hasPlanInCurrentTurn,
+} from "../features/background-agent/subagent-turn-hold-state";
 import { createUserAbortInterruptedRecoveryGuard } from "./user-abort-interrupted-recovery-guard";
 
 type FirstMessageVariantGate = {
@@ -703,6 +707,7 @@ export function createEventHandler(args: {
       if (sessionID) {
         const wasSyncSubagentSession = syncSubagentSessions.has(sessionID);
         clearSessionAgent(sessionID);
+        clearTurnState(sessionID);
         lastHandledModelErrorMessageID.delete(sessionID);
         lastHandledRetryStatusKey.delete(sessionID);
         lastKnownModelBySession.delete(sessionID);
@@ -780,6 +785,29 @@ export function createEventHandler(args: {
       const finish = info?.finish;
       if (sessionID && ((typeof finish === "string" && finish.length > 0) || finish === true)) {
         invalidateContextWindowUsageCache(pluginContext as PluginInput, sessionID);
+
+        const mainSessionID = getMainSessionID();
+        if (
+          role === "assistant" &&
+          mainSessionID &&
+          sessionID === mainSessionID &&
+          managers.backgroundManager
+        ) {
+          try {
+            if (hasPlanInCurrentTurn(sessionID)) {
+              await managers.backgroundManager.dropHeldTasks(sessionID);
+            } else {
+              await managers.backgroundManager.releaseHeldTasks(sessionID);
+            }
+          } catch (err) {
+            log("[event] error processing held tasks on main session finish:", {
+              sessionID,
+              error: err,
+            });
+          } finally {
+            clearTurnState(sessionID);
+          }
+        }
       }
       if (sessionID && role === "user") {
         const isCompactionMessage = agent ? isCompactionAgent(agent) : false;
