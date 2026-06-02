@@ -9,6 +9,7 @@ import { createFallbackState } from "./fallback-state"
 import { getFallbackModelsForSession } from "./fallback-models"
 import { resolveFallbackBootstrapModel } from "./fallback-bootstrap-model"
 import { dispatchFallbackRetry } from "./fallback-retry-dispatcher"
+import { resolveEventModel } from "./event-model"
 
 const SOURCE = "first-prompt-watchdog"
 const SESSION_NEXT_EVENT_PREFIX = "session.next."
@@ -89,7 +90,7 @@ export function observeEventForWatchdog(
     if (!sessionID || !role) return
 
     if (role === "user") {
-      const model = info?.model as string | undefined
+      const model = resolveEventModel(info)
       const agent = info?.agent as string | undefined
       watchdog.onUserMessage(sessionID, model, agent)
       return
@@ -122,6 +123,7 @@ export function createFirstPromptWatchdog(
 ): FirstPromptWatchdog {
   const timers = new Map<string, RuntimeFallbackTimeout>()
   const armed = new Set<string>()
+  const completed = new Set<string>()
 
   const cancel = (sessionID: string): void => {
     const timer = timers.get(sessionID)
@@ -196,6 +198,7 @@ export function createFirstPromptWatchdog(
     onUserMessage(sessionID, model, agent) {
       if (!sessionID) return
       if (!subagentSessions.has(sessionID)) return
+      if (completed.has(sessionID)) return
       if (armed.has(sessionID)) return
 
       armed.add(sessionID)
@@ -212,8 +215,11 @@ export function createFirstPromptWatchdog(
       log(`[${HOOK_NAME}] ${SOURCE}: cancelled (assistant progress observed)`, { sessionID })
     },
     onSessionTerminal(sessionID) {
-      if (!sessionID || !armed.has(sessionID)) return
-      cancel(sessionID)
+      if (!sessionID) return
+      if (armed.has(sessionID)) {
+        cancel(sessionID)
+      }
+      completed.add(sessionID)
       log(`[${HOOK_NAME}] ${SOURCE}: cancelled (session terminal)`, { sessionID })
     },
     dispose() {
@@ -222,6 +228,7 @@ export function createFirstPromptWatchdog(
       }
       timers.clear()
       armed.clear()
+      completed.clear()
     },
   }
 }
