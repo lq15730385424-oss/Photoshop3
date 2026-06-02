@@ -18,8 +18,11 @@ function clone<TValue>(value: TValue): TValue {
   return structuredClone(value)
 }
 
-export function parseToolResult<TValue>(value: string): TValue {
-  return JSON.parse(value) as TValue
+type ToolExecutionResult = string | { output: string }
+
+export function parseToolResult<TValue>(value: ToolExecutionResult): TValue {
+  const output = typeof value === "string" ? value : value.output
+  return JSON.parse(output) as TValue
 }
 
 export function createToolContext(sessionID: string): ToolContext {

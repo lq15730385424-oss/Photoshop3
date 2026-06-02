@@ -19,12 +19,18 @@ import { listActiveTeams, loadRuntimeState } from "../team-state-store/store"
 import { TeamSpecSchema, type RuntimeState, type TeamSpec } from "../types"
 
 const ACTIVE_RUNTIME_STATUSES = new Set<RuntimeState["status"]>(["creating", "active", "shutdown_requested"])
-const TEAM_CREATE_USAGE = "team_create requires exactly one of teamName or inline_spec. Use team_create({ teamName: \"existing-team\" }) or team_create({ inline_spec: { name: \"team-name\", members: [{ name: \"worker\", category: \"quick\", prompt: \"Do the assigned work.\" }] } })."
+const TEAM_CREATE_USAGE = "team_create requires exactly one of teamName or inline_spec. Omit unused optional args instead of passing empty strings. Use team_create({ teamName: \"existing-team\" }) or team_create({ inline_spec: { name: \"team-name\", members: [{ name: \"worker\", category: \"quick\", prompt: \"Do the assigned work.\" }] } })."
+
+function emptyStringToUndefined(value: unknown): unknown {
+  return typeof value === "string" && value.trim().length === 0 ? undefined : value
+}
+
+const OptionalNonEmptyStringSchema = z.preprocess(emptyStringToUndefined, z.string().min(1).optional())
 
 const TeamCreateArgsSchema = z.object({
-  teamName: z.string().min(1).optional(),
-  inline_spec: z.unknown().optional(),
-  leadSessionId: z.string().optional(),
+  teamName: OptionalNonEmptyStringSchema,
+  inline_spec: z.preprocess(emptyStringToUndefined, z.unknown().optional()),
+  leadSessionId: OptionalNonEmptyStringSchema,
 }).superRefine((value, ctx) => {
   const optionCount = Number(value.teamName !== undefined) + Number(value.inline_spec !== undefined)
   if (optionCount !== 1) {
@@ -211,11 +217,11 @@ export function createTeamCreateTool(
   deps: TeamCreateToolDeps = defaultTeamCreateToolDeps,
 ): ToolDefinition {
   return tool({
-    description: "Create a team run from a named or inline team spec.",
+    description: "Create a team run and spawn member sessions. Provide exactly one of teamName (existing declared spec) or inline_spec (one-off spec); omit unused optional args. Returns teamRunId; monitor with team_status/team_task_list.",
     args: {
-      teamName: tool.schema.string().optional().describe("Named team spec to load. Provide exactly one of teamName or inline_spec."),
-      inline_spec: TeamCreateInlineSpecToolSchema.optional().describe("Inline team spec object or JSON string. Provide exactly one of teamName or inline_spec; members must be a flat array, e.g. { name: \"project-analysis-team\", members: [{ name: \"structure-analyst\", category: \"quick\", prompt: \"Analyze project structure.\" }] }."),
-      leadSessionId: tool.schema.string().optional().describe("Optional non-empty session ID override. Usually omit this and let team_create use the current session."),
+      teamName: tool.schema.string().optional().describe("Name of an existing declared team spec to load. Omit when using inline_spec; do not pass an empty string."),
+      inline_spec: TeamCreateInlineSpecToolSchema.optional().describe("One-off team spec object or JSON string. Omit teamName when using this; members must be a flat array, e.g. { name: \"project-analysis-team\", members: [{ name: \"structure-analyst\", category: \"quick\", prompt: \"Analyze project structure.\" }] }."),
+      leadSessionId: tool.schema.string().optional().describe("Advanced non-empty session ID override. Usually omit and let team_create use the current session; do not pass an empty string."),
     },
     async execute(rawArgs, toolContext) {
       const args = parseTeamCreateArgs(rawArgs)
@@ -273,7 +279,7 @@ export function createTeamDeleteTool(
   void client
 
   return tool({
-    description: "Delete a completed or shutdown-approved team run. Pass force=true to tear it down even while members are still active.",
+    description: "Delete a completed or shutdown-approved team run and clean its runtime state. Use force=true only after confirming active members are safe to tear down.",
     args: { teamRunId: tool.schema.string(), force: tool.schema.boolean().optional() },
     async execute(rawArgs, toolContext) {
       const args = TeamDeleteArgsSchema.parse(rawArgs)
@@ -294,7 +300,7 @@ export function createTeamShutdownRequestTool(config: TeamModeConfig, client: Op
   void client
 
   return tool({
-    description: "Request shutdown for a team member.",
+    description: "Lead requests a team member to stop after current work. Follow with team_approve_shutdown when the member can be closed.",
     args: { teamRunId: tool.schema.string(), targetMemberName: tool.schema.string() },
     async execute(rawArgs, toolContext) {
       const args = TeamShutdownRequestArgsSchema.parse(rawArgs)
@@ -311,7 +317,7 @@ export function createTeamApproveShutdownTool(config: TeamModeConfig, client: Op
   void client
 
   return tool({
-    description: "Approve a pending shutdown request.",
+    description: "Approve a pending shutdown request for a member. Lead or the target member can approve before team_delete cleanup.",
     args: { teamRunId: tool.schema.string(), memberName: tool.schema.string() },
     async execute(rawArgs, toolContext) {
       const args = TeamApproveShutdownArgsSchema.parse(rawArgs)
@@ -328,7 +334,7 @@ export function createTeamRejectShutdownTool(config: TeamModeConfig, client: Ope
   void client
 
   return tool({
-    description: "Reject a pending shutdown request.",
+    description: "Reject a pending shutdown request with a reason when the member must keep working.",
     args: { teamRunId: tool.schema.string(), memberName: tool.schema.string(), reason: tool.schema.string() },
     async execute(rawArgs, toolContext) {
       const args = TeamRejectShutdownArgsSchema.parse(rawArgs)
