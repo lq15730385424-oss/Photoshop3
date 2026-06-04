@@ -75,3 +75,8 @@ export function isDeepSeekR1Model(model: string): boolean {
   const modelName = extractModelName(model).toLowerCase()
   return modelName.includes("deepseek-r1") || modelName.includes("deepseek-reasoner")
 }
+
+export function isMimoV25ProModel(model: string): boolean {
+  const modelName = extractModelName(model).toLowerCase()
+  return modelName.includes("mimo-v2.5-pro") || modelName.includes("mimo-v2-5-pro")
+}

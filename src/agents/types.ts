@@ -11,6 +11,7 @@ import {
   isGlmModel,
   isGptModel,
   isKimiK2Model,
+  isMimoV25ProModel,
   isMiniMaxModel,
 } from "@oh-my-opencode/model-core";
 
@@ -25,6 +26,7 @@ export {
   isGlmModel,
   isGptModel,
   isKimiK2Model,
+  isMimoV25ProModel,
   isMiniMaxModel,
 };
 
