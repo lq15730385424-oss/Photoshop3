@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test"
 import {
   isClaudeOpus47Model,
   isClaudeOpus47OrLaterModel,
+  isDeepSeekR1Model,
+  isDeepSeekV4FlashModel,
+  isDeepSeekV4Model,
+  isDeepSeekV4ProModel,
   isGeminiModel,
   isGlmModel,
   isGptModel,
@@ -58,5 +62,88 @@ describe("model family detectors", () => {
     expect(isMiniMaxModel("opencode/minimax-m2.7")).toBe(true)
     expect(isMiniMaxModel("minimax-m2.7-highspeed")).toBe(true)
     expect(isMiniMaxModel("moonshotai/kimi-k2.6")).toBe(false)
+  })
+
+  describe("DeepSeek-V4 model detection", () => {
+    test("#given DeepSeek-V4 models with provider prefix #then returns true", () => {
+      expect(isDeepSeekV4Model("llmgateway/deepseek-v4-pro")).toBe(true)
+      expect(isDeepSeekV4Model("llmgateway/deepseek-v4-flash")).toBe(true)
+      expect(isDeepSeekV4Model("deepseek/deepseek-v4-pro")).toBe(true)
+      expect(isDeepSeekV4Model("openrouter/deepseek-v4-pro")).toBe(true)
+      expect(isDeepSeekV4Model("opencode/deepseek-v4-flash")).toBe(true)
+    })
+
+    test("#given DeepSeek-V4 models without provider prefix #then returns true", () => {
+      expect(isDeepSeekV4Model("deepseek-v4-pro")).toBe(true)
+      expect(isDeepSeekV4Model("deepseek-v4-flash")).toBe(true)
+      expect(isDeepSeekV4Model("deepseek-v4")).toBe(true)
+    })
+
+    test("#given non-V4 DeepSeek models #then returns false", () => {
+      expect(isDeepSeekV4Model("deepseek/deepseek-v3")).toBe(false)
+      expect(isDeepSeekV4Model("deepseek/deepseek-chat")).toBe(false)
+      expect(isDeepSeekV4Model("deepseek/deepseek-r1")).toBe(false)
+    })
+
+    test("#given other models #then returns false", () => {
+      expect(isDeepSeekV4Model("openai/gpt-5.4")).toBe(false)
+      expect(isDeepSeekV4Model("anthropic/claude-opus-4-7")).toBe(false)
+      expect(isDeepSeekV4Model("google/gemini-3.1-pro")).toBe(false)
+    })
+  })
+
+  describe("DeepSeek-V4 Pro model detection", () => {
+    test("#given DeepSeek-V4-Pro models #then returns true", () => {
+      expect(isDeepSeekV4ProModel("llmgateway/deepseek-v4-pro")).toBe(true)
+      expect(isDeepSeekV4ProModel("deepseek/deepseek-v4-pro")).toBe(true)
+      expect(isDeepSeekV4ProModel("deepseek-v4-pro")).toBe(true)
+    })
+
+    test("#given DeepSeek-V4-Flash models #then returns false", () => {
+      expect(isDeepSeekV4ProModel("llmgateway/deepseek-v4-flash")).toBe(false)
+      expect(isDeepSeekV4ProModel("deepseek-v4-flash")).toBe(false)
+    })
+
+    test("#given other models #then returns false", () => {
+      expect(isDeepSeekV4ProModel("openai/gpt-5.4")).toBe(false)
+      expect(isDeepSeekV4ProModel("deepseek/deepseek-r1")).toBe(false)
+    })
+  })
+
+  describe("DeepSeek-V4 Flash model detection", () => {
+    test("#given DeepSeek-V4-Flash models #then returns true", () => {
+      expect(isDeepSeekV4FlashModel("llmgateway/deepseek-v4-flash")).toBe(true)
+      expect(isDeepSeekV4FlashModel("deepseek/deepseek-v4-flash")).toBe(true)
+      expect(isDeepSeekV4FlashModel("deepseek-v4-flash")).toBe(true)
+    })
+
+    test("#given DeepSeek-V4-Pro models #then returns false", () => {
+      expect(isDeepSeekV4FlashModel("llmgateway/deepseek-v4-pro")).toBe(false)
+      expect(isDeepSeekV4FlashModel("deepseek-v4-pro")).toBe(false)
+    })
+
+    test("#given other models #then returns false", () => {
+      expect(isDeepSeekV4FlashModel("openai/gpt-5.4")).toBe(false)
+      expect(isDeepSeekV4FlashModel("deepseek/deepseek-r1")).toBe(false)
+    })
+  })
+
+  describe("DeepSeek-R1 model detection", () => {
+    test("#given DeepSeek-R1 models #then returns true", () => {
+      expect(isDeepSeekR1Model("deepseek/deepseek-r1")).toBe(true)
+      expect(isDeepSeekR1Model("deepseek-reasoner")).toBe(true)
+      expect(isDeepSeekR1Model("llmgateway/deepseek-r1")).toBe(true)
+      expect(isDeepSeekR1Model("openrouter/deepseek-r1")).toBe(true)
+    })
+
+    test("#given DeepSeek-V4 models #then returns false", () => {
+      expect(isDeepSeekR1Model("llmgateway/deepseek-v4-pro")).toBe(false)
+      expect(isDeepSeekR1Model("deepseek-v4-flash")).toBe(false)
+    })
+
+    test("#given other models #then returns false", () => {
+      expect(isDeepSeekR1Model("openai/gpt-5.4")).toBe(false)
+      expect(isDeepSeekR1Model("anthropic/claude-opus-4-7")).toBe(false)
+    })
   })
 })
