@@ -49,10 +49,12 @@ function isUnexpectedEofError(error: unknown): boolean {
   return lowered.includes("unexpected eof") || lowered.includes("json parse error")
 }
 
-export function buildSyncPromptTools(agentToUse: string): Record<string, boolean> {
+export function buildSyncPromptTools(agentToUse: string, model?: { providerID?: string }): Record<string, boolean> {
+  const allowCallOmoAgent = model?.providerID !== "anthropic"
+
   return {
     task: isPlanFamily(agentToUse),
-    call_omo_agent: true,
+    call_omo_agent: allowCallOmoAgent,
     question: false,
     ...getAgentToolRestrictions(agentToUse),
   }
@@ -75,7 +77,7 @@ export async function sendSyncPrompt(
 ): Promise<string | null> {
   const tddEnabled = input.sisyphusAgentConfig?.tdd
   const effectivePrompt = buildTaskPrompt(input.args.prompt, input.agentToUse, tddEnabled)
-  const tools = buildSyncPromptTools(input.agentToUse)
+  const tools = buildSyncPromptTools(input.agentToUse, input.categoryModel)
   setSessionTools(input.sessionID, tools)
 
   applySessionPromptParams(input.sessionID, input.categoryModel)
