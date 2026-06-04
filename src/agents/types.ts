@@ -17,6 +17,10 @@ import {
 export {
   isClaudeOpus47Model,
   isClaudeOpus47OrLaterModel,
+  isDeepSeekR1Model,
+  isDeepSeekV4FlashModel,
+  isDeepSeekV4Model,
+  isDeepSeekV4ProModel,
   isGeminiModel,
   isGlmModel,
   isGptModel,
