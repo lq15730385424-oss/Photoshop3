@@ -9,23 +9,42 @@ function createConfig(overrides: Partial<InstallConfig> = {}): InstallConfig {
   return {
     platform: "opencode",
     hasOpenCode: true,
-    hasCodex: false,
-    codexAutonomous: false,
     hasClaude: false,
     isMax20: false,
     hasOpenAI: false,
     hasGemini: false,
-    hasCopilot: false,
+    copilotTier: "no",
     hasOpencodeZen: false,
     hasZaiCodingPlan: false,
     hasKimiForCoding: false,
     hasOpencodeGo: false,
-      hasBailianCodingPlan: false,
+    hasBailianCodingPlan: false,
     hasMinimaxCnCodingPlan: false,
     hasMinimaxCodingPlan: false,
     hasVercelAiGateway: false,
+    hasCodex: false,
+    codexAutonomous: false,
     ...overrides,
   }
+}
+
+function collectConfiguredModels(result: ReturnType<typeof generateModelConfig>): string[] {
+  const models: string[] = []
+  for (const section of [result.agents, result.categories]) {
+    if (!section) continue
+    for (const config of Object.values(section)) {
+      models.push(config.model)
+      for (const fallback of config.fallback_models ?? []) {
+        models.push(fallback.model)
+      }
+    }
+  }
+  return models
+}
+
+function expectNoCopilotModelsMatching(models: string[], blocked: (model: string) => boolean): void {
+  const blockedModels = models.filter((model) => model.startsWith("github-copilot/") && blocked(model))
+  expect(blockedModels).toEqual([])
 }
 
 describe("generateModelConfig", () => {
@@ -168,7 +187,7 @@ describe("generateModelConfig", () => {
 
     test("uses GitHub Copilot models when only Copilot is available", () => {
       // #given only GitHub Copilot is available
-      const config = createConfig({ hasCopilot: true })
+      const config = createConfig({ copilotTier: "pro-plus" })
 
       // #when generateModelConfig is called
       const result = generateModelConfig(config)
@@ -179,13 +198,51 @@ describe("generateModelConfig", () => {
 
     test("uses GitHub Copilot models with isMax20 flag", () => {
       // #given GitHub Copilot is available with Max 20 plan
-      const config = createConfig({ hasCopilot: true, isMax20: true })
+      const config = createConfig({ copilotTier: "pro-plus", isMax20: true })
 
       // #when generateModelConfig is called
       const result = generateModelConfig(config)
 
       // #then should use higher capability models
       expect(result).toMatchSnapshot()
+    })
+
+    test("filters premium Copilot primary and fallback models for Pro tier", () => {
+      // #given only GitHub Copilot Pro is available
+      const config = createConfig({ copilotTier: "pro" })
+
+      // #when generateModelConfig is called
+      const result = generateModelConfig(config)
+      const models = collectConfiguredModels(result)
+
+      // #then blocked premium Copilot models should not be configured anywhere
+      expectNoCopilotModelsMatching(models, (model) =>
+        model.includes("claude-opus") ||
+        model.includes("gpt-5.5") ||
+        (model.includes("gpt-5.4") && model.includes("nano"))
+      )
+      expect(result.agents?.hephaestus).toBeUndefined()
+      expect(result.agents?.oracle?.model).toBe("github-copilot/gemini-3.1-pro-preview")
+    })
+
+    test("filters Sonnet, Opus, GPT-5.4, and GPT-5.5 Copilot models for Student tier", () => {
+      // #given only GitHub Copilot Student is available
+      const config = createConfig({ copilotTier: "student" })
+
+      // #when generateModelConfig is called
+      const result = generateModelConfig(config)
+      const models = collectConfiguredModels(result)
+
+      // #then blocked Student-tier Copilot models should not be configured anywhere
+      expectNoCopilotModelsMatching(models, (model) =>
+        model.includes("claude-opus") ||
+        model.includes("claude-sonnet") ||
+        model.includes("gpt-5.5") ||
+        (model.includes("gpt-5.4") && !model.includes("mini")) ||
+        (model.includes("gpt-5.4") && model.includes("nano"))
+      )
+      expect(result.agents?.hephaestus).toBeUndefined()
+      expect(result.categories?.["unspecified-low"]?.model).toBe("github-copilot/gemini-3-flash-preview")
     })
 
     test("omits librarian when only ZAI is available", () => {
@@ -245,7 +302,7 @@ describe("generateModelConfig", () => {
       // #given OpenAI and Copilot are available
       const config = createConfig({
         hasOpenAI: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
       })
 
       // #when generateModelConfig is called
@@ -287,7 +344,7 @@ describe("generateModelConfig", () => {
       // #given all fallback providers are available
       const config = createConfig({
         hasOpencodeZen: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
         hasZaiCodingPlan: true,
       })
 
@@ -322,7 +379,7 @@ describe("generateModelConfig", () => {
         hasOpenAI: true,
         hasGemini: true,
         hasOpencodeZen: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
         hasZaiCodingPlan: true,
       })
 
@@ -340,7 +397,7 @@ describe("generateModelConfig", () => {
         hasOpenAI: true,
         hasGemini: true,
         hasOpencodeZen: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
         hasZaiCodingPlan: true,
         isMax20: true,
       })
@@ -401,7 +458,7 @@ describe("generateModelConfig", () => {
 
     test("explore uses gpt-5-mini when only Copilot available", () => {
       // #given only Copilot is available
-      const config = createConfig({ hasCopilot: true })
+      const config = createConfig({ copilotTier: "pro-plus" })
 
       // #when generateModelConfig is called
       const result = generateModelConfig(config)
@@ -506,7 +563,7 @@ describe("generateModelConfig", () => {
 
     test("Hephaestus falls back to Copilot GPT-5.5 when only Copilot is available", () => {
       // #given
-      const config = createConfig({ hasCopilot: true })
+      const config = createConfig({ copilotTier: "pro-plus" })
 
       // #when
       const result = generateModelConfig(config)
@@ -639,7 +696,7 @@ describe("generateModelConfig", () => {
         hasGemini: true,
         hasOpencodeZen: true,
         hasOpencodeGo: true,
-        hasCopilot: true,
+        copilotTier: "pro-plus",
         hasZaiCodingPlan: true,
         hasVercelAiGateway: true,
       })

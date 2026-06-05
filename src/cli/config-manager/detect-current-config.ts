@@ -1,10 +1,47 @@
 import { existsSync, readFileSync } from "node:fs"
 import { parseJsonc, LEGACY_PLUGIN_NAME, PLUGIN_NAME } from "../../shared"
-import type { DetectedConfig } from "../types"
+import type { CopilotSubscription, DetectedConfig } from "../types"
 import { getOmoConfigPath } from "./config-context"
 import { detectConfigFormat } from "./opencode-config-format"
 import { parseOpenCodeConfigFileWithError } from "./parse-opencode-config-file"
 import { extractVersionFromPluginEntry } from "./version-compatibility"
+
+const COPILOT_TIERS = ["no", "student", "pro", "pro-plus"] as const
+
+function isCopilotSubscription(value: unknown): value is CopilotSubscription {
+  return typeof value === "string" && COPILOT_TIERS.includes(value as CopilotSubscription)
+}
+
+function collectStringValues(value: unknown, result: string[] = []): string[] {
+  if (typeof value === "string") {
+    result.push(value)
+    return result
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) collectStringValues(item, result)
+    return result
+  }
+
+  if (value && typeof value === "object") {
+    for (const item of Object.values(value as Record<string, unknown>)) collectStringValues(item, result)
+  }
+
+  return result
+}
+
+function detectCopilotTierFromConfig(omoConfig: Record<string, unknown>): CopilotSubscription {
+  const explicitTier = omoConfig.copilotTier ?? omoConfig.copilot_tier
+  if (isCopilotSubscription(explicitTier)) return explicitTier
+
+  const stringValues = collectStringValues(omoConfig)
+  const hasOpus = stringValues.some((value) => value.startsWith("github-copilot/claude-opus"))
+  if (hasOpus) return "pro-plus"
+
+  const hasCopilotModel = stringValues.some((value) => value.startsWith("github-copilot/"))
+  if (!hasCopilotModel) return "no"
+  return "pro"
+}
 
 function detectProvidersFromOmoConfig(): {
   hasOpenAI: boolean
@@ -103,7 +140,7 @@ export function detectCurrentConfig(): DetectedConfig {
     isMax20: true,
     hasOpenAI: true,
     hasGemini: false,
-    hasCopilot: false,
+    copilotTier: "no",
     hasCodex: false,
     hasOpencodeZen: true,
     hasZaiCodingPlan: false,
@@ -161,6 +198,19 @@ export function detectCurrentConfig(): DetectedConfig {
   result.hasMinimaxCnCodingPlan = hasMinimaxCnCodingPlan
   result.hasMinimaxCodingPlan = hasMinimaxCodingPlan
   result.hasVercelAiGateway = hasVercelAiGateway
+
+  const omoConfigPath = getOmoConfigPath()
+  if (existsSync(omoConfigPath)) {
+    try {
+      const content = readFileSync(omoConfigPath, "utf-8")
+      const omoConfig = parseJsonc<Record<string, unknown>>(content)
+      result.copilotTier = omoConfig && typeof omoConfig === "object"
+        ? detectCopilotTierFromConfig(omoConfig)
+        : "no"
+    } catch {
+      result.copilotTier = "no"
+    }
+  }
 
   return result
 }

@@ -63,6 +63,38 @@ describe("detectCurrentConfig - single package detection", () => {
     expect(result.isInstalled).toBe(true)
     expect(result.hasOpencodeGo).toBe(true)
   })
+
+  it("ignores Copilot models inside JSONC comments", () => {
+    // given
+    writeFileSync(testConfigPath, JSON.stringify({ plugin: ["oh-my-opencode"] }, null, 2) + "\n", "utf-8")
+    writeFileSync(
+      testOmoConfigPath,
+      '{\n  // "model": "github-copilot/claude-opus-4-7"\n  "agents": {\n    "atlas": { "model": "opencode-go/kimi-k2.6" }\n  }\n}\n',
+      "utf-8",
+    )
+
+    // when
+    const result = detectCurrentConfig()
+
+    // then
+    expect(result.copilotTier).toBe("no")
+  })
+
+  it("detects an explicit Copilot Student tier from the omo config", () => {
+    // given
+    writeFileSync(testConfigPath, JSON.stringify({ plugin: ["oh-my-opencode"] }, null, 2) + "\n", "utf-8")
+    writeFileSync(
+      testOmoConfigPath,
+      JSON.stringify({ copilot_tier: "student", agents: { explore: { model: "github-copilot/gpt-5-mini" } } }, null, 2) + "\n",
+      "utf-8",
+    )
+
+    // when
+    const result = detectCurrentConfig()
+
+    // then
+    expect(result.copilotTier).toBe("student")
+  })
 })
 
 describe("addPluginToOpenCodeConfig - single package writes", () => {

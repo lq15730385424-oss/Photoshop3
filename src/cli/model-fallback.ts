@@ -8,7 +8,7 @@ import type { InstallConfig } from "./types"
 
 import type { AgentConfig, CategoryConfig, GeneratedOmoConfig } from "./model-fallback-types"
 import { applyOpenAiOnlyModelCatalog, isOpenAiOnlyAvailability } from "./openai-only-model-catalog"
-import { isProviderAvailable, toProviderAvailability } from "./provider-availability"
+import { isModelAvailableForProvider, toProviderAvailability } from "./provider-availability"
 import {
 	getSisyphusFallbackChain,
 	isAnyFallbackEntryAvailable,
@@ -41,7 +41,7 @@ function collectAvailableFallbacks(
 ): FallbackModelObject[] {
   const expandedFallbacks = fallbackChain.flatMap((entry) =>
     entry.providers
-      .filter((provider: string) => isProviderAvailable(provider, availability))
+      .filter((provider: string) => isModelAvailableForProvider(provider, entry.model, availability))
       .map((provider: string) => toFallbackModelObject(entry, provider))
   )
   return expandedFallbacks.filter((entry, index, allEntries) =>
@@ -100,7 +100,7 @@ export function generateModelConfig(config: InstallConfig): GeneratedOmoConfig {
     avail.native.openai ||
     avail.native.gemini ||
     avail.opencodeZen ||
-    avail.copilot ||
+    avail.copilot !== "no" ||
     avail.zai ||
     avail.kimiForCoding ||
     avail.opencodeGo ||
@@ -145,7 +145,7 @@ export function generateModelConfig(config: InstallConfig): GeneratedOmoConfig {
         agentConfig = { model: "opencode/gpt-5-nano" }
       } else if (avail.opencodeGo) {
         agentConfig = { model: "opencode-go/qwen3.5-plus" }
-      } else if (avail.copilot) {
+      } else if (avail.copilot !== "no") {
         agentConfig = { model: "github-copilot/gpt-5-mini" }
       } else {
         const resolved = resolveModelFromChain(req.fallbackChain, avail)
@@ -178,6 +178,9 @@ export function generateModelConfig(config: InstallConfig): GeneratedOmoConfig {
       continue
     }
     if (req.requiresProvider && !isRequiredProviderAvailable(req.requiresProvider, avail)) {
+      continue
+    }
+    if (req.requiresProvider && !isAnyFallbackEntryAvailable(req.fallbackChain, avail)) {
       continue
     }
 
