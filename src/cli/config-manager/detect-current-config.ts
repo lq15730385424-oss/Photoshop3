@@ -6,10 +6,39 @@ import { detectConfigFormat } from "./opencode-config-format"
 import { parseOpenCodeConfigFileWithError } from "./parse-opencode-config-file"
 import { extractVersionFromPluginEntry } from "./version-compatibility"
 
-function detectCopilotTierFromConfig(configStr: string): CopilotSubscription {
-  const hasOpus = configStr.includes('"github-copilot/claude-opus')
+const COPILOT_TIERS = ["no", "student", "pro", "pro-plus"] as const
+
+function isCopilotSubscription(value: unknown): value is CopilotSubscription {
+  return typeof value === "string" && COPILOT_TIERS.includes(value as CopilotSubscription)
+}
+
+function collectStringValues(value: unknown, result: string[] = []): string[] {
+  if (typeof value === "string") {
+    result.push(value)
+    return result
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) collectStringValues(item, result)
+    return result
+  }
+
+  if (value && typeof value === "object") {
+    for (const item of Object.values(value as Record<string, unknown>)) collectStringValues(item, result)
+  }
+
+  return result
+}
+
+function detectCopilotTierFromConfig(omoConfig: Record<string, unknown>): CopilotSubscription {
+  const explicitTier = omoConfig.copilotTier ?? omoConfig.copilot_tier
+  if (isCopilotSubscription(explicitTier)) return explicitTier
+
+  const stringValues = collectStringValues(omoConfig)
+  const hasOpus = stringValues.some((value) => value.startsWith("github-copilot/claude-opus"))
   if (hasOpus) return "pro-plus"
-  const hasCopilotModel = configStr.includes('"github-copilot/')
+
+  const hasCopilotModel = stringValues.some((value) => value.startsWith("github-copilot/"))
   if (!hasCopilotModel) return "no"
   return "pro"
 }
@@ -174,7 +203,10 @@ export function detectCurrentConfig(): DetectedConfig {
   if (existsSync(omoConfigPath)) {
     try {
       const content = readFileSync(omoConfigPath, "utf-8")
-      result.copilotTier = detectCopilotTierFromConfig(content)
+      const omoConfig = parseJsonc<Record<string, unknown>>(content)
+      result.copilotTier = omoConfig && typeof omoConfig === "object"
+        ? detectCopilotTierFromConfig(omoConfig)
+        : "no"
     } catch {
       result.copilotTier = "no"
     }

@@ -39,6 +39,16 @@ export function isProviderAvailable(provider: string, availability: ProviderAvai
 	return mapping[provider] ?? false
 }
 
+export function isModelAvailableForProvider(
+	provider: string,
+	model: string,
+	availability: ProviderAvailability,
+): boolean {
+	if (!isProviderAvailable(provider, availability)) return false
+	if (provider !== "github-copilot") return true
+	return isCopilotModelAllowedForTier(model, availability.copilot)
+}
+
 export function isCopilotModelAllowedForTier(model: string, tier: CopilotSubscription): boolean {
 	if (tier === "no") return false
 	if (tier === "pro-plus") return true

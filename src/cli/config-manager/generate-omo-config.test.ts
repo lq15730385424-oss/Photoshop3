@@ -5,56 +5,49 @@ import { describe, expect, test } from "bun:test"
 import { generateOmoConfig } from "../config-manager"
 import type { InstallConfig } from "../types"
 
+function createConfig(overrides: Partial<InstallConfig> = {}): InstallConfig {
+  return {
+    platform: "opencode",
+    hasOpenCode: true,
+    hasClaude: false,
+    isMax20: false,
+    hasOpenAI: false,
+    hasGemini: false,
+    copilotTier: "no",
+    hasCodex: false,
+    hasOpencodeZen: false,
+    hasZaiCodingPlan: false,
+    hasKimiForCoding: false,
+    hasOpencodeGo: false,
+    hasBailianCodingPlan: false,
+    hasMinimaxCnCodingPlan: false,
+    hasMinimaxCodingPlan: false,
+    hasVercelAiGateway: false,
+    codexAutonomous: false,
+    ...overrides,
+  }
+}
+
 describe("generateOmoConfig - model fallback system", () => {
-  test("uses github-copilot sonnet fallback when only copilot available", () => {
+  test("does not use premium github-copilot models for Pro tier", () => {
     //#given
-    const config: InstallConfig = {
-      platform: "opencode",
-      hasOpenCode: true,
-      hasCodex: false,
-      codexAutonomous: false,
-      hasClaude: false,
-      isMax20: false,
-      hasOpenAI: false,
-      hasGemini: false,
+    const config = createConfig({
       copilotTier: "pro",
-      hasOpencodeZen: false,
-      hasZaiCodingPlan: false,
-      hasKimiForCoding: false,
-      hasOpencodeGo: false,
-      hasBailianCodingPlan: false,
-      hasVercelAiGateway: false,
-    }
+    })
 
     //#when
     const result = generateOmoConfig(config)
 
     //#then
-    expect([
-      "github-copilot/claude-opus-4.7",
-      "github-copilot/claude-opus-4-7",
-    ]).toContain((result.agents as Record<string, { model: string }>).sisyphus.model)
+    const agents = result.agents as Record<string, { model: string } | undefined>
+    expect(agents.sisyphus).toBeUndefined()
+    expect(agents.hephaestus).toBeUndefined()
+    expect(agents.oracle?.model).toBe("github-copilot/gemini-3.1-pro-preview")
   })
 
   test("uses ultimate fallback when no providers configured", () => {
     //#given
-    const config: InstallConfig = {
-      platform: "opencode",
-      hasOpenCode: true,
-      hasCodex: false,
-      codexAutonomous: false,
-      hasClaude: false,
-      isMax20: false,
-      hasOpenAI: false,
-      hasGemini: false,
-      copilotTier: "no",
-      hasOpencodeZen: false,
-      hasZaiCodingPlan: false,
-      hasKimiForCoding: false,
-      hasOpencodeGo: false,
-      hasBailianCodingPlan: false,
-      hasVercelAiGateway: false,
-    }
+    const config = createConfig()
 
     //#when
     const result = generateOmoConfig(config)
@@ -66,23 +59,11 @@ describe("generateOmoConfig - model fallback system", () => {
 
   test("uses Claude fallback for librarian when Z.ai is available with Claude", () => {
     //#given
-    const config: InstallConfig = {
-      platform: "opencode",
-      hasOpenCode: true,
-      hasCodex: false,
-      codexAutonomous: false,
+    const config = createConfig({
       hasClaude: true,
       isMax20: true,
-      hasOpenAI: false,
-      hasGemini: false,
-      copilotTier: "no",
-      hasOpencodeZen: false,
       hasZaiCodingPlan: true,
-      hasKimiForCoding: false,
-      hasOpencodeGo: false,
-      hasBailianCodingPlan: false,
-      hasVercelAiGateway: false,
-    }
+    })
 
     //#when
     const result = generateOmoConfig(config)
@@ -95,23 +76,9 @@ describe("generateOmoConfig - model fallback system", () => {
 
   test("uses native OpenAI models when only ChatGPT available", () => {
     //#given
-    const config: InstallConfig = {
-      platform: "opencode",
-      hasOpenCode: true,
-      hasCodex: false,
-      codexAutonomous: false,
-      hasClaude: false,
-      isMax20: false,
+    const config = createConfig({
       hasOpenAI: true,
-      hasGemini: false,
-      copilotTier: "no",
-      hasOpencodeZen: false,
-      hasZaiCodingPlan: false,
-      hasKimiForCoding: false,
-      hasOpencodeGo: false,
-      hasBailianCodingPlan: false,
-      hasVercelAiGateway: false,
-    }
+    })
 
     //#when
     const result = generateOmoConfig(config)
@@ -125,23 +92,10 @@ describe("generateOmoConfig - model fallback system", () => {
 
   test("adds fallback_models when multiple providers are available", () => {
     //#given
-    const config: InstallConfig = {
-      platform: "opencode",
-      hasOpenCode: true,
-      hasCodex: false,
-      codexAutonomous: false,
+    const config = createConfig({
       hasClaude: true,
-      isMax20: false,
       hasOpenAI: true,
-      hasGemini: false,
-      copilotTier: "no",
-      hasOpencodeZen: false,
-      hasZaiCodingPlan: false,
-      hasKimiForCoding: false,
-      hasOpencodeGo: false,
-      hasBailianCodingPlan: false,
-      hasVercelAiGateway: false,
-    }
+    })
 
     //#when
     const result = generateOmoConfig(config)
@@ -175,23 +129,10 @@ describe("generateOmoConfig - model fallback system", () => {
 
   test("uses haiku for explore when Claude max20", () => {
     //#given
-    const config: InstallConfig = {
-      platform: "opencode",
-      hasOpenCode: true,
-      hasCodex: false,
-      codexAutonomous: false,
+    const config = createConfig({
       hasClaude: true,
       isMax20: true,
-      hasOpenAI: false,
-      hasGemini: false,
-      copilotTier: "no",
-      hasOpencodeZen: false,
-      hasZaiCodingPlan: false,
-      hasKimiForCoding: false,
-      hasOpencodeGo: false,
-      hasBailianCodingPlan: false,
-      hasVercelAiGateway: false,
-    }
+    })
 
     //#when
     const result = generateOmoConfig(config)
@@ -202,23 +143,9 @@ describe("generateOmoConfig - model fallback system", () => {
 
   test("uses haiku for explore regardless of max20 flag", () => {
     //#given
-    const config: InstallConfig = {
-      platform: "opencode",
-      hasOpenCode: true,
-      hasCodex: false,
-      codexAutonomous: false,
+    const config = createConfig({
       hasClaude: true,
-      isMax20: false,
-      hasOpenAI: false,
-      hasGemini: false,
-      copilotTier: "no",
-      hasOpencodeZen: false,
-      hasZaiCodingPlan: false,
-      hasKimiForCoding: false,
-      hasOpencodeGo: false,
-      hasBailianCodingPlan: false,
-      hasVercelAiGateway: false,
-    }
+    })
 
     //#when
     const result = generateOmoConfig(config)
